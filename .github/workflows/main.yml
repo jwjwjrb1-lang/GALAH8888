@@ -1,0 +1,28 @@
+name: Cloud PC Tailscale RustDesk
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cloud-pc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tailscale and RustDesk
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+          RUSTDESK_PASSWORD: ${{ secrets.RUSTDESK_PASSWORD }}
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+          sudo tailscaled --tun=userspace-networking --socks5-server=localhost:1055 --outbound-http-proxy-listen=localhost:1055 &
+          sleep 3
+          sudo tailscale up --authkey="${TS_AUTHKEY}" --hostname="gh-cloud-pc"
+
+          wget -q https://github.com/rustdesk/rustdesk-server/releases/latest/download/rustdesk-server-linux-amd64.zip -O /tmp/rd.zip || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq xfce4 xfce4-goodies dbus-x11
+          rustdesk --set-password "${RUSTDESK_PASSWORD}" || true
+
+      - name: Keep session active
+        run: sleep 300
